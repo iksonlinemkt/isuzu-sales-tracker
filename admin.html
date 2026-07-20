@@ -381,6 +381,23 @@ body{font-family:'Sarabun',sans-serif;background:#f0f4f8;color:var(--g800);font-
     <div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">📈 Conversion + อัตราส่วน</div></div><div class="card-body"><div class="conv-list" id="cost-conv"></div></div></div>
     <div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">สรุปต้นทุนรวม (ทุกรุ่น)</div></div><div class="card-body" id="cost-summary" style="display:grid;grid-template-columns:1fr;gap:9px"></div></div>
   </div>
+
+  <!-- ดูย้อนหลัง -->
+  <div class="card" style="margin-top:14px">
+    <div class="card-hd">
+      <div><div class="card-title">📅 ดูต้นทุนย้อนหลัง & สรุปรวมหลายเดือน</div><div class="card-sub">เลือกช่วงเดือนเพื่อดูยอดรวม</div></div>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+        <label style="font-size:12px;font-weight:600;color:var(--g600)">จาก:</label>
+        <select class="fsel" id="cost-hist-from" style="min-width:140px"></select>
+        <label style="font-size:12px;font-weight:600;color:var(--g600)">ถึง:</label>
+        <select class="fsel" id="cost-hist-to" style="min-width:140px"></select>
+        <button onclick="loadCostHistory()" style="background:var(--navy);color:#fff;border:none;padding:7px 16px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Sarabun',sans-serif">📊 ดูสรุป</button>
+      </div>
+      <div id="cost-history-result"></div>
+    </div>
+  </div>
 </div>
 
 <!-- SALES MANAGE -->
@@ -688,6 +705,7 @@ function doLogout() { document.getElementById('admin-login').style.display='flex
 function initAdmin() {
   populateMonthSelects();
   populateSMMonthSelect();
+  populateCostHistSelects();
   updateClock();
   setInterval(updateClock, 60000);
   loadAll();
@@ -1871,6 +1889,116 @@ async function deleteSalesDirect(branch,name) {
 async function onCostMonthChange() {
   calcAllCost();
   await loadCostData();
+}
+
+function populateCostHistSelects() {
+  ['cost-hist-from','cost-hist-to'].forEach(function(id, idx) {
+    var sel = document.getElementById(id); if (!sel) return;
+    sel.innerHTML = '';
+    for (var i=0; i<12; i++) {
+      var d = new Date(CURR_YEAR, CURR_MONTH-i, 1);
+      var val = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      var opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = MONTH_TH[d.getMonth()]+' '+(d.getFullYear()+543);
+      if (idx===0 && i===2) opt.selected = true; // from = 3 เดือนก่อน
+      if (idx===1 && i===0) opt.selected = true; // to = เดือนปัจจุบัน
+      sel.appendChild(opt);
+    }
+  });
+}
+
+async function loadCostHistory() {
+  var from = document.getElementById('cost-hist-from')?.value||'';
+  var to   = document.getElementById('cost-hist-to')?.value||'';
+  var res  = document.getElementById('cost-history-result');
+  if (!res) return;
+  if (!from || !to) { res.innerHTML='<div style="color:var(--amber);padding:10px">กรุณาเลือกช่วงเดือน</div>'; return; }
+  if (from > to) { res.innerHTML='<div style="color:var(--red);padding:10px">เดือน "จาก" ต้องน้อยกว่าหรือเท่ากับ "ถึง"</div>'; return; }
+  res.innerHTML='<div style="color:var(--g400);padding:10px">⏳ กำลังโหลด...</div>';
+
+  try {
+    var {data} = await sb.from('cost_data').select('*').gte('month', from).lte('month', to).order('month', {ascending:true});
+    if (!data || !data.length) {
+      res.innerHTML='<div style="color:var(--g400);padding:10px">ไม่พบข้อมูลต้นทุนในช่วงที่เลือก กรุณาบันทึกต้นทุนก่อน</div>';
+      return;
+    }
+
+    // คำนวณสรุปรวม
+    var grandTotal=0, grandPUP=0, grandMUX=0;
+    var monthRows = data.map(function(d) {
+      var total=0, pup=0, mux=0;
+      (d.periods||[]).forEach(function(p) {
+        Object.keys(p.fields||{}).forEach(function(fid) {
+          var v = parseFloat(p.fields[fid])||0;
+          total += v;
+          if (fid.indexOf('P-UP')>=0 || fid.indexOf('pup')>=0) pup += v;
+          if (fid.indexOf('MU-X')>=0 || fid.indexOf('mux')>=0) mux += v;
+        });
+      });
+      // ถ้าหาไม่ได้จาก field name ให้ใช้ total
+      if (pup===0 && mux===0) { pup = total; }
+      grandTotal += total; grandPUP += pup; grandMUX += mux;
+      return {month: d.month, total, pup, mux};
+    });
+
+    // โหลด entries ช่วงนั้นเพื่อเทียบ
+    var fromDate = from+'-01';
+    var toDate   = to+'-31';
+    var {data: entries} = await sb.from('entries').select('lead,ps,bk,model').gte('entry_date', fromDate).lte('entry_date', toDate);
+    var totalLead=0, totalPS=0, totalBK=0, pupLead=0, pupPS=0, pupBK=0, muxLead=0, muxPS=0, muxBK=0;
+    (entries||[]).forEach(function(e) {
+      totalLead+=e.lead||0; totalPS+=e.ps||0; totalBK+=e.bk||0;
+      if(e.model==='P-UP'){pupLead+=e.lead||0;pupPS+=e.ps||0;pupBK+=e.bk||0;}
+      if(e.model==='MU-X'){muxLead+=e.lead||0;muxPS+=e.ps||0;muxBK+=e.bk||0;}
+    });
+
+    function fmt(n) { return n>0?'฿'+n.toLocaleString('th-TH'):'฿—'; }
+    function cpL(cost,n) { return cost>0&&n>0?'฿'+(cost/n).toFixed(0):'—'; }
+
+    var html = '<div style="margin-bottom:16px">'
+      +'<div style="font-size:13px;font-weight:700;margin-bottom:10px;color:var(--g600)">สรุปรวม '+from+' ถึง '+to+' ('+data.length+' เดือน)</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">'
+      +'<div style="background:var(--g50);border-radius:10px;padding:12px 16px;text-align:center"><div style="font-size:11px;color:var(--g400);font-weight:600">งบรวมทั้งหมด</div><div style="font-size:20px;font-weight:800;color:var(--red)">'+fmt(grandTotal)+'</div></div>'
+      +'<div style="background:var(--blue-l);border-radius:10px;padding:12px 16px;text-align:center"><div style="font-size:11px;color:var(--blue);font-weight:600">P-UP รวม</div><div style="font-size:20px;font-weight:800;color:var(--blue)">'+fmt(grandPUP)+'</div></div>'
+      +'<div style="background:var(--red-l);border-radius:10px;padding:12px 16px;text-align:center"><div style="font-size:11px;color:var(--red);font-weight:600">MU-X รวม</div><div style="font-size:20px;font-weight:800;color:var(--red)">'+fmt(grandMUX)+'</div></div>'
+      +'</div>'
+      // ต้นทุนต่อ Lead/BK รวม
+      +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px">'
+      +'<div style="background:#fff;border:1px solid var(--g200);border-radius:8px;padding:10px;text-align:center"><div style="font-size:10px;color:var(--g400)">ต้นทุน/Lead</div><div style="font-size:16px;font-weight:700">'+cpL(grandTotal,totalLead)+'</div></div>'
+      +'<div style="background:#fff;border:1px solid var(--g200);border-radius:8px;padding:10px;text-align:center"><div style="font-size:10px;color:var(--g400)">ต้นทุน/BK</div><div style="font-size:16px;font-weight:700">'+cpL(grandTotal,totalBK)+'</div></div>'
+      +'<div style="background:var(--blue-l);border:1px solid #bfdbfe;border-radius:8px;padding:10px;text-align:center"><div style="font-size:10px;color:var(--blue)">P-UP ต้นทุน/BK</div><div style="font-size:16px;font-weight:700;color:var(--blue)">'+cpL(grandPUP,pupBK)+'</div></div>'
+      +'<div style="background:var(--red-l);border:1px solid #fecaca;border-radius:8px;padding:10px;text-align:center"><div style="font-size:10px;color:var(--red)">MU-X ต้นทุน/BK</div><div style="font-size:16px;font-weight:700;color:var(--red)">'+cpL(grandMUX,muxBK)+'</div></div>'
+      +'</div>'
+      +'</div>'
+
+      // ตารางรายเดือน
+      +'<div style="font-size:12px;font-weight:700;color:var(--g600);margin-bottom:8px">รายละเอียดรายเดือน</div>'
+      +'<table class="tbl"><thead><tr>'
+      +'<th>เดือน</th><th style="text-align:right">งบรวม</th><th style="text-align:right;color:var(--blue)">P-UP</th><th style="text-align:right;color:var(--red)">MU-X</th>'
+      +'</tr></thead><tbody>'
+      +monthRows.map(function(r){
+        var mo = r.month.split('-');
+        var label = MONTH_TH[parseInt(mo[1])-1]+' '+(parseInt(mo[0])+543);
+        return '<tr>'
+          +'<td style="font-weight:600">'+label+'</td>'
+          +'<td style="text-align:right;font-weight:700;color:var(--red)">'+fmt(r.total)+'</td>'
+          +'<td style="text-align:right;color:var(--blue)">'+fmt(r.pup)+'</td>'
+          +'<td style="text-align:right;color:var(--red)">'+fmt(r.mux)+'</td>'
+          +'</tr>';
+      }).join('')
+      +'<tr style="background:var(--g50);font-weight:700">'
+      +'<td>รวม '+data.length+' เดือน</td>'
+      +'<td style="text-align:right;color:var(--red)">'+fmt(grandTotal)+'</td>'
+      +'<td style="text-align:right;color:var(--blue)">'+fmt(grandPUP)+'</td>'
+      +'<td style="text-align:right;color:var(--red)">'+fmt(grandMUX)+'</td>'
+      +'</tr>'
+      +'</tbody></table>';
+
+    res.innerHTML = html;
+  } catch(e) {
+    res.innerHTML='<div style="color:var(--red);padding:10px">❌ โหลดไม่สำเร็จ: '+e.message+'</div>';
+  }
 }
 
 async function loadCostData() {

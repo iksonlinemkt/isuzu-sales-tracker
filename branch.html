@@ -922,11 +922,16 @@ function buildPersonCard(person) {
     var bkV = parseInt(rec.bk)||0;
     var carList = (m==='P-UP') ? CAR_MODELS_PUP : (m==='MU-X') ? CAR_MODELS_MUX : CAR_MODELS;
 
-    // สร้าง BK detail rows ตามจำนวน bk (ข้อ 5)
+    // สร้าง BK detail rows ตามจำนวน bk จริง
     var bkRows = '';
-    var bkCount = Math.max(bkV, 1);
-    var savedCars = Array.isArray(rec.bk_car_model) ? rec.bk_car_model : (rec.bk_car_model ? [rec.bk_car_model] : []);
-    var savedCareers = Array.isArray(rec.bk_career) ? rec.bk_career : (rec.bk_career ? [rec.bk_career] : []);
+    var bkCount = bkV > 0 ? bkV : 1; // ถ้ายังไม่มี bk ให้เตรียม 1 แถวไว้ก่อน
+    var savedCars = [];
+    var savedCareers = [];
+    // parse bk_car_model / bk_career ที่อาจเป็น JSON array หรือ string เดี่ยว
+    try { savedCars = Array.isArray(rec.bk_car_model) ? rec.bk_car_model : (rec.bk_car_model ? JSON.parse(rec.bk_car_model) : []); } catch(e) { savedCars = rec.bk_car_model ? [rec.bk_car_model] : []; }
+    try { savedCareers = Array.isArray(rec.bk_career) ? rec.bk_career : (rec.bk_career ? JSON.parse(rec.bk_career) : []); } catch(e) { savedCareers = rec.bk_career ? [rec.bk_career] : []; }
+    if (!Array.isArray(savedCars)) savedCars = savedCars ? [savedCars] : [];
+    if (!Array.isArray(savedCareers)) savedCareers = savedCareers ? [savedCareers] : [];
     for(var bi=0; bi<bkCount; bi++) {
       bkRows += '<div class="bk-row" id="bkrow-'+nk+'-'+m+'-'+bi+'">'
         +'<div><span class="bk-lbl">รุ่นรถที่จอง (คัน'+(bi+1)+')</span>'
