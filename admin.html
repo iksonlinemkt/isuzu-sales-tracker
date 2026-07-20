@@ -212,6 +212,7 @@ body{font-family:'Sarabun',sans-serif;background:#f0f4f8;color:var(--g800);font-
   <div class="nav-item" onclick="showPage('report',this)"><span class="nav-icon">📋</span> รายงาน</div>
   <div class="sb-section">จัดการ</div>
   <div class="nav-item" onclick="showPage('cost',this)"><span class="nav-icon">💰</span> ต้นทุน & โปรโมท</div>
+  <div class="nav-item" onclick="showPage('salesmanage',this)"><span class="nav-icon">👥</span> จัดการเซล</div>
   <div class="nav-item" onclick="showPage('alert',this)"><span class="nav-icon">🔔</span> แจ้งเตือน<span class="nav-badge" id="alert-badge">0</span></div>
   <div class="nav-item" onclick="showPage('settings',this)"><span class="nav-icon">⚙️</span> ตั้งค่า</div>
   <div class="sb-section">นำเข้าข้อมูล</div>
@@ -351,11 +352,11 @@ body{font-family:'Sarabun',sans-serif;background:#f0f4f8;color:var(--g800);font-
 <div class="page" id="page-cost">
   <div class="page-hd"><div class="page-title">ต้นทุน & โปรโมท</div><div class="page-sub">กำหนดเดือนและงบโฆษณา คำนวณต้นทุนต่อ Lead/PS/BK แยก MU-X / P-UP</div></div>
   <div class="card">
-    <div class="card-hd"><div><div class="card-title">💰 กำหนดต้นทุนโฆษณา</div><div class="card-sub">เลือกเดือน ใส่งบแยกสาขาและรุ่น แล้วกด คำนวณ</div></div></div>
+    <div class="card-hd"><div><div class="card-title">💰 กำหนดต้นทุนโฆษณา</div><div class="card-sub">เลือกเดือน ใส่งบแยกสาขาและรุ่น แล้วกด บันทึก</div></div></div>
     <div class="card-body">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
         <label style="font-size:12px;font-weight:600;color:var(--g600)">เดือน:</label>
-        <select class="fsel" id="cost-month" onchange="calcAllCost()" style="min-width:160px"></select>
+        <select class="fsel" id="cost-month" onchange="onCostMonthChange()" style="min-width:160px"></select>
         <label style="font-size:12px;font-weight:600;color:var(--g600)">จำนวนช่วง:</label>
         <input type="number" id="period-count" value="1" min="1" max="6" style="width:60px;padding:6px 10px;border:1.5px solid var(--g200);border-radius:7px;font-size:14px;font-weight:700;text-align:center;font-family:'Sarabun',sans-serif;outline:none">
         <button onclick="genPeriods()" style="background:var(--navy);color:#fff;border:none;padding:7px 16px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Sarabun',sans-serif">สร้างช่วงเวลา</button>
@@ -363,7 +364,9 @@ body{font-family:'Sarabun',sans-serif;background:#f0f4f8;color:var(--g800);font-
       <div class="period-grid" id="period-grid"></div>
       <div style="display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap">
         <span style="font-size:13px;font-weight:700">รวมงบทั้งหมด: <span id="cost-total-lbl" style="color:var(--red);font-size:16px">฿0</span></span>
-        <button onclick="calcAllCost()" style="background:var(--red);color:#fff;border:none;padding:8px 20px;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Sarabun',sans-serif">คำนวณ</button>
+        <button onclick="calcAllCost()" style="background:var(--navy);color:#fff;border:none;padding:8px 20px;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Sarabun',sans-serif">คำนวณ</button>
+        <button onclick="saveCostData()" style="background:var(--green);color:#fff;border:none;padding:8px 20px;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Sarabun',sans-serif">💾 บันทึกต้นทุน</button>
+        <span id="cost-save-status" style="font-size:12px;color:var(--g400)"></span>
       </div>
     </div>
   </div>
@@ -377,6 +380,41 @@ body{font-family:'Sarabun',sans-serif;background:#f0f4f8;color:var(--g800);font-
   <div class="grid2">
     <div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">📈 Conversion + อัตราส่วน</div></div><div class="card-body"><div class="conv-list" id="cost-conv"></div></div></div>
     <div class="card" style="margin-bottom:0"><div class="card-hd"><div class="card-title">สรุปต้นทุนรวม (ทุกรุ่น)</div></div><div class="card-body" id="cost-summary" style="display:grid;grid-template-columns:1fr;gap:9px"></div></div>
+  </div>
+</div>
+
+<!-- SALES MANAGE -->
+<div class="page" id="page-salesmanage">
+  <div class="page-hd"><div class="page-title">👥 จัดการเซลรายเดือน</div><div class="page-sub">กำหนดรายชื่อเซลที่รับผิดชอบในแต่ละสาขาแต่ละเดือน</div></div>
+  <div class="card">
+    <div class="card-hd">
+      <div><div class="card-title">กำหนดเซลประจำเดือน</div><div class="card-sub">เพิ่ม/ลบ เซลที่ active ในแต่ละเดือน</div></div>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+        <label style="font-size:12px;font-weight:600;color:var(--g600)">เดือน:</label>
+        <select class="fsel" id="sm-month" style="min-width:160px"></select>
+        <label style="font-size:12px;font-weight:600;color:var(--g600)">สาขา:</label>
+        <select class="fsel" id="sm-branch" onchange="renderSalesManage()">
+          <option value="บางเสาธง">บางเสาธง</option>
+          <option value="ศรีนครินทร์">ศรีนครินทร์</option>
+          <option value="บางนา">บางนา</option>
+        </select>
+        <button onclick="renderSalesManage()" style="background:var(--navy);color:#fff;border:none;padding:7px 16px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Sarabun',sans-serif">โหลด</button>
+      </div>
+      <div id="sm-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:14px"></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;background:var(--g50);border-radius:8px;margin-bottom:10px">
+        <input id="sm-new-name" class="sadd-inp" placeholder="ชื่อเซลใหม่" style="flex:1;min-width:160px">
+        <input id="sm-new-team" class="sadd-inp" placeholder="ทีม" style="max-width:100px">
+        <button onclick="smAddSales()" style="background:var(--green);color:#fff;border:none;padding:7px 14px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Sarabun',sans-serif">+ เพิ่มเซล</button>
+      </div>
+      <button onclick="saveSalesManage()" style="background:var(--red);color:#fff;border:none;padding:9px 24px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Sarabun',sans-serif">💾 บันทึกรายชื่อเซลประจำเดือน</button>
+      <span id="sm-status" style="font-size:12px;color:var(--g400);margin-left:10px"></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-hd"><div class="card-title">📋 ประวัติรายชื่อเซลย้อนหลัง</div></div>
+    <div class="card-body" id="sm-history"></div>
   </div>
 </div>
 
@@ -622,6 +660,7 @@ var ALL_ENTRIES = [];
 var ALL_ENTRIES_FULL = []; // ทุกเดือน สำหรับ cost/heatmap
 var currentBranchTab = 'ALL';
 var MONTH_TH = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+var MONTH_TH_FULL = MONTH_TH;
 var NOW = new Date();
 var TODAY = NOW.getDate();
 var CURR_MONTH = NOW.getMonth();
@@ -648,6 +687,7 @@ function doLogout() { document.getElementById('admin-login').style.display='flex
 // ═══════════════ INIT ═══════════════
 function initAdmin() {
   populateMonthSelects();
+  populateSMMonthSelect();
   updateClock();
   setInterval(updateClock, 60000);
   loadAll();
@@ -1288,8 +1328,9 @@ function showPage(name,el) {
   pageEl.classList.add('active');
   if(el) el.classList.add('active');
   if(name==='report') renderReport();
-  if(name==='cost') genPeriods();
+  if(name==='cost') { genPeriods(); loadCostData(); }
   if(name==='settings') renderSettings();
+  if(name==='salesmanage') renderSalesManage();
 }
 function switchBranchTab(br,el) {
   currentBranchTab=br;
@@ -1824,6 +1865,171 @@ async function deleteSalesDirect(branch,name) {
   SETTINGS[branch].sales_list=(SETTINGS[branch].sales_list||[]).filter(function(s){return s.name!==name;});
   if(sb) await sb.from('settings').upsert({branch:branch,key:'sales_list',value:SETTINGS[branch].sales_list},{onConflict:'branch,key'});
   loadCurrentSales(); showToast('✅ ลบ '+name+' แล้ว');
+}
+
+// ═══════════ ข้อ 2: บันทึกต้นทุน ═══════════
+async function onCostMonthChange() {
+  calcAllCost();
+  await loadCostData();
+}
+
+async function loadCostData() {
+  var month = document.getElementById('cost-month')?.value||'';
+  if (!month || !sb) return;
+  try {
+    var {data} = await sb.from('cost_data').select('*').eq('month', month).single();
+    if (data && data.periods) {
+      var saved = data.periods;
+      // restore period count
+      var pc = document.getElementById('period-count');
+      if (pc) pc.value = saved.length || 1;
+      // rebuild periods then fill values
+      genPeriods();
+      setTimeout(function() {
+        saved.forEach(function(p, i) {
+          if (!p.fields) return;
+          Object.keys(p.fields).forEach(function(fieldId) {
+            var el = document.getElementById(fieldId);
+            if (el) el.value = p.fields[fieldId];
+          });
+        });
+        calcAllCost();
+        var status = document.getElementById('cost-save-status');
+        if (status) status.textContent = '📂 โหลดข้อมูลที่บันทึกไว้แล้ว';
+      }, 300);
+    }
+  } catch(e) { /* ไม่มีข้อมูลเดิม */ }
+}
+
+async function saveCostData() {
+  var month = document.getElementById('cost-month')?.value||'';
+  if (!month) { showToast('⚠️ กรุณาเลือกเดือนก่อน'); return; }
+  if (!sb) { showToast('⚠️ ไม่ได้เชื่อมต่อ Supabase'); return; }
+  var status = document.getElementById('cost-save-status');
+  if (status) status.textContent = '⏳ กำลังบันทึก...';
+
+  // เก็บค่าทุก input ใน period grid
+  var savedPeriods = periods.map(function(i) {
+    var fields = {};
+    document.querySelectorAll('[id^="p'+i+'-"]').forEach(function(el) {
+      if (el.value) fields[el.id] = el.value;
+    });
+    var startEl = document.getElementById('p'+i+'-start');
+    var endEl   = document.getElementById('p'+i+'-end');
+    return { period: i, start: startEl?.value||'', end: endEl?.value||'', fields: fields };
+  });
+
+  try {
+    await sb.from('cost_data').upsert({ month: month, periods: savedPeriods, updated_at: new Date().toISOString() }, { onConflict: 'month' });
+    if (status) status.textContent = '✅ บันทึกแล้ว ' + new Date().toLocaleTimeString('th-TH');
+    showToast('✅ บันทึกต้นทุนเดือน '+month+' แล้ว');
+  } catch(e) {
+    if (status) status.textContent = '❌ บันทึกไม่สำเร็จ';
+    showToast('❌ ' + e.message);
+  }
+}
+
+// ═══════════ ข้อ 3: จัดการเซลรายเดือน ═══════════
+var SM_LIST = []; // รายชื่อเซลที่ active เดือนนี้
+
+function populateSMMonthSelect() {
+  var sel = document.getElementById('sm-month'); if (!sel) return;
+  sel.innerHTML = '';
+  for (var i=0; i<12; i++) {
+    var d = new Date(CURR_YEAR, CURR_MONTH-i, 1);
+    var val = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    var opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = MONTH_TH_FULL[d.getMonth()] + ' ' + (d.getFullYear()+543);
+    if (i===0) opt.selected = true;
+    sel.appendChild(opt);
+  }
+}
+
+async function renderSalesManage() {
+  var month  = document.getElementById('sm-month')?.value||'';
+  var branch = document.getElementById('sm-branch')?.value||'บางเสาธง';
+  var grid   = document.getElementById('sm-grid'); if (!grid) return;
+  grid.innerHTML = '<div style="color:var(--g400);font-size:12px">⏳ กำลังโหลด...</div>';
+
+  // โหลดรายชื่อเซลทั้งหมดของสาขานี้จาก settings
+  var allSales = (SETTINGS[branch]||{}).sales_list||[];
+
+  // โหลดรายชื่อที่ active เดือนนี้
+  SM_LIST = allSales.map(function(s){return s.name;});
+  try {
+    if (sb && month) {
+      var {data} = await sb.from('sales_monthly').select('*').eq('month', month).eq('branch', branch).single();
+      if (data && data.sales_list) SM_LIST = data.sales_list;
+    }
+  } catch(e) { /* ใช้ค่า default */ }
+
+  // render checkboxes
+  grid.innerHTML = allSales.map(function(s) {
+    var checked = SM_LIST.indexOf(s.name) >= 0;
+    return '<label style="display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid '+(checked?'var(--green)':'var(--g200)')+';border-radius:8px;padding:10px 14px;cursor:pointer;font-size:13px;font-weight:600">'
+      +'<input type="checkbox" value="'+s.name+'" '+(checked?'checked':'')+' onchange="smToggle(this)" style="width:16px;height:16px;cursor:pointer">'
+      +'<span>'+s.name+'</span>'
+      +(s.team?'<span style="font-size:10px;color:var(--g400);margin-left:auto">'+s.team+'</span>':'')
+      +'</label>';
+  }).join('') || '<div style="color:var(--g400);font-size:12px;padding:10px">ยังไม่มีรายชื่อเซลในสาขานี้ กรุณาเพิ่มที่หน้าตั้งค่า</div>';
+
+  // โหลด history
+  renderSMHistory(branch);
+}
+
+function smToggle(checkbox) {
+  var name = checkbox.value;
+  if (checkbox.checked) {
+    if (SM_LIST.indexOf(name) < 0) SM_LIST.push(name);
+    checkbox.closest('label').style.borderColor = 'var(--green)';
+  } else {
+    SM_LIST = SM_LIST.filter(function(n){return n!==name;});
+    checkbox.closest('label').style.borderColor = 'var(--g200)';
+  }
+}
+
+function smAddSales() {
+  var nameEl = document.getElementById('sm-new-name');
+  var teamEl = document.getElementById('sm-new-team');
+  var name = nameEl?.value?.trim();
+  if (!name) { showToast('⚠️ กรุณากรอกชื่อ'); return; }
+  if (SM_LIST.indexOf(name) >= 0) { showToast('⚠️ มีชื่อนี้แล้ว'); return; }
+  SM_LIST.push(name);
+  if (nameEl) nameEl.value = '';
+  if (teamEl) teamEl.value = '';
+  renderSalesManage();
+  showToast('✅ เพิ่ม '+name+' แล้ว');
+}
+
+async function saveSalesManage() {
+  var month  = document.getElementById('sm-month')?.value||'';
+  var branch = document.getElementById('sm-branch')?.value||'บางเสาธง';
+  var status = document.getElementById('sm-status');
+  if (!month) { showToast('⚠️ กรุณาเลือกเดือน'); return; }
+  if (status) status.textContent = '⏳ กำลังบันทึก...';
+  try {
+    await sb.from('sales_monthly').upsert({ month, branch, sales_list: SM_LIST, updated_at: new Date().toISOString() }, { onConflict: 'month,branch' });
+    if (status) status.textContent = '✅ บันทึกแล้ว '+SM_LIST.length+' คน';
+    showToast('✅ บันทึกรายชื่อเซลสาขา'+branch+' เดือน'+month+' แล้ว');
+    renderSMHistory(branch);
+  } catch(e) {
+    if (status) status.textContent = '❌ '+e.message;
+    showToast('❌ '+e.message);
+  }
+}
+
+async function renderSMHistory(branch) {
+  var hist = document.getElementById('sm-history'); if (!hist) return;
+  hist.innerHTML = '<div style="color:var(--g400);font-size:12px;padding:10px">⏳ โหลด...</div>';
+  try {
+    var {data} = await sb.from('sales_monthly').select('*').eq('branch', branch).order('month', {ascending:false}).limit(12);
+    if (!data || !data.length) { hist.innerHTML='<div style="color:var(--g400);font-size:12px;padding:10px">ยังไม่มีประวัติ</div>'; return; }
+    hist.innerHTML = '<table class="tbl"><thead><tr><th>เดือน</th><th>สาขา</th><th>จำนวน</th><th>รายชื่อ</th></tr></thead><tbody>'
+      + data.map(function(r){
+        return '<tr><td style="font-weight:700">'+r.month+'</td><td>'+r.branch+'</td><td style="text-align:center;color:var(--blue);font-weight:700">'+(r.sales_list||[]).length+'</td><td style="font-size:11px;color:var(--g600)">'+(r.sales_list||[]).join(', ')+'</td></tr>';
+      }).join('') + '</tbody></table>';
+  } catch(e) { hist.innerHTML='<div style="color:var(--red);font-size:12px;padding:10px">โหลดไม่สำเร็จ</div>'; }
 }
 
 </script>

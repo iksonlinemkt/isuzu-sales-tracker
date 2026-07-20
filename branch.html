@@ -604,14 +604,13 @@ function changeViewMonth() {
   var viewInput = document.getElementById('view-month');
   if(viewInput) viewInput.value = val;
 
-  // อัปเดต DAYS_IN ตามเดือนที่เลือก
   var parts = val.split('-');
   var yr = parseInt(parts[0]); var mo = parseInt(parts[1]);
   DAYS_IN = new Date(yr, mo, 0).getDate();
 
   rebuildEntryCache();
   loadDashboard();
-  renderEntryPage();
+  // ไม่ sync เดือนไปยัง report tab อีกต่อไป
 }
 
 function updateClock() {
@@ -921,21 +920,39 @@ function buildPersonCard(person) {
     var k = selectedDay+'|'+person.name+'|'+m;
     var rec = ENTRY_CACHE[k]||{};
     var bkV = parseInt(rec.bk)||0;
+    var carList = (m==='P-UP') ? CAR_MODELS_PUP : (m==='MU-X') ? CAR_MODELS_MUX : CAR_MODELS;
+
+    // สร้าง BK detail rows ตามจำนวน bk (ข้อ 5)
+    var bkRows = '';
+    var bkCount = Math.max(bkV, 1);
+    var savedCars = Array.isArray(rec.bk_car_model) ? rec.bk_car_model : (rec.bk_car_model ? [rec.bk_car_model] : []);
+    var savedCareers = Array.isArray(rec.bk_career) ? rec.bk_career : (rec.bk_career ? [rec.bk_career] : []);
+    for(var bi=0; bi<bkCount; bi++) {
+      bkRows += '<div class="bk-row" id="bkrow-'+nk+'-'+m+'-'+bi+'">'
+        +'<div><span class="bk-lbl">รุ่นรถที่จอง (คัน'+(bi+1)+')</span>'
+        +'<select class="bk-sel" id="bkcar-'+nk+'-'+m+'-'+bi+'" required>'
+        +'<option value="">-- เลือกรุ่น --</option>'
+        +carList.map(function(c){return '<option'+(savedCars[bi]===c?' selected':'')+'>'+c+'</option>';}).join('')
+        +'</select></div>'
+        +'<div><span class="bk-lbl">อาชีพลูกค้า (คัน'+(bi+1)+')</span>'
+        +'<select class="bk-sel" id="bkcar2-'+nk+'-'+m+'-'+bi+'" required>'
+        +'<option value="">-- เลือกอาชีพ --</option>'
+        +CAREERS.map(function(c){return '<option'+(savedCareers[bi]===c?' selected':'')+'>'+c+'</option>';}).join('')
+        +'</select></div>'
+        +'</div>';
+    }
+
     return '<div class="pcard-panel'+(i===0?' active':'')+'" id="panel-'+nk+'-'+m+'">'
       +'<div class="fields-row">'
-      +'<div><span class="field-lbl l">Lead</span><input class="field-inp" type="number" min="0" placeholder="0" value="'+(rec.lead||'')+'" id="inp-'+nk+'-'+m+'-lead" oninput="updateSummary()"></div>'
-      +'<div><span class="field-lbl p">PS</span><input class="field-inp" type="number" min="0" placeholder="0" value="'+(rec.ps||'')+'" id="inp-'+nk+'-'+m+'-ps" oninput="updateSummary()"></div>'
-      +'<div><span class="field-lbl b">BK</span><input class="field-inp" type="number" min="0" placeholder="0" value="'+(rec.bk||'')+'" id="inp-'+nk+'-'+m+'-bk" oninput="onBKChange(\''+nk+'\',\''+m+'\')"></div>'
+      // ข้อ 6: ไม่มี default 0 ต้องกรอกเอง
+      +'<div><span class="field-lbl l">Lead</span><input class="field-inp" type="number" min="0" placeholder="—" value="'+(rec.lead!==undefined&&rec.lead!==null?rec.lead:'')+'" id="inp-'+nk+'-'+m+'-lead" oninput="updateSummary();checkSaveReady(\''+nk+'\',\''+m+'\')"></div>'
+      +'<div><span class="field-lbl p">PS</span><input class="field-inp" type="number" min="0" placeholder="—" value="'+(rec.ps!==undefined&&rec.ps!==null?rec.ps:'')+'" id="inp-'+nk+'-'+m+'-ps" oninput="updateSummary();checkSaveReady(\''+nk+'\',\''+m+'\')"></div>'
+      +'<div><span class="field-lbl b">BK</span><input class="field-inp" type="number" min="0" placeholder="—" value="'+(rec.bk!==undefined&&rec.bk!==null?rec.bk:'')+'" id="inp-'+nk+'-'+m+'-bk" oninput="onBKChange(\''+nk+'\',\''+m+'\')"></div>'
       +'</div>'
       +'<div class="bk-detail'+(bkV>0?' show':'')+'" id="bk-'+nk+'-'+m+'">'
-      +'<div class="bk-detail-title">📋 รายละเอียดการจอง (BK)</div>'
-      +'<div class="bk-fields">'
-      +(function(){
-        var carList = (m==='P-UP') ? CAR_MODELS_PUP : (m==='MU-X') ? CAR_MODELS_MUX : CAR_MODELS;
-        return '<div><span class="bk-lbl">รุ่นรถที่จอง ('+(m)+')</span><select class="bk-sel" id="bkcar-'+nk+'-'+m+'"><option value="">-- เลือกรุ่น --</option>'+carList.map(function(c){return '<option'+(rec.bk_car_model===c?' selected':'')+'>'+c+'</option>';}).join('')+'</select></div>';
-      })()
-      +'<div><span class="bk-lbl">อาชีพลูกค้า</span><select class="bk-sel" id="bkcar2-'+nk+'-'+m+'">'+CAREERS.map(function(c){return '<option'+(rec.bk_career===c?' selected':'')+'>'+c+'</option>';}).join('')+'</select></div>'
-      +'</div></div>'
+      +'<div class="bk-detail-title">📋 รายละเอียดการจอง (BK) — ต้องกรอกทุกช่อง</div>'
+      +'<div class="bk-rows-wrap" id="bkrows-'+nk+'-'+m+'">'+bkRows+'</div>'
+      +'</div>'
       +'<button class="save-btn'+(hasSaved?' saved':'')+'" id="savebtn-'+nk+'-'+m+'" onclick="saveEntry(\''+person.name+'\',\''+m+'\')">'
       +(hasSaved?'✓ บันทึก '+m+' แล้ว':'💾 บันทึก '+m)
       +'</button></div>';
@@ -948,6 +965,18 @@ function buildPersonCard(person) {
     +MODELS_LIST.map(function(m,i){return '<button class="mtab'+(i===0?' active':'')+'" onclick="switchMtab(\''+nk+'\',\''+m+'\')">'+m+'</button>';}).join('')
     +'</div>'+modHtml;
   return div;
+}
+
+// ข้อ 6: เช็คว่ากรอกครบมั้ยก่อนให้กดบันทึก
+function checkSaveReady(nk, model) {
+  var btn = document.getElementById('savebtn-'+nk+'-'+model);
+  if (!btn || btn.classList.contains('saved')) return;
+  var lead = document.getElementById('inp-'+nk+'-'+model+'-lead')?.value;
+  var ps   = document.getElementById('inp-'+nk+'-'+model+'-ps')?.value;
+  var bk   = document.getElementById('inp-'+nk+'-'+model+'-bk')?.value;
+  var allFilled = lead!=='' && ps!=='' && bk!=='';
+  btn.disabled = !allFilled;
+  btn.style.opacity = allFilled ? '1' : '0.5';
 }
 
 function switchMtab(nk, model) {
@@ -963,27 +992,84 @@ function onBKChange(nk, model) {
   var val = parseInt(document.getElementById('inp-'+nk+'-'+model+'-bk')?.value)||0;
   var det = document.getElementById('bk-'+nk+'-'+model);
   if (det) det.classList.toggle('show', val>0);
+
+  // ข้อ 5: สร้าง rows ตามจำนวน BK
+  if (val > 0) {
+    var wrap = document.getElementById('bkrows-'+nk+'-'+model);
+    if (wrap) {
+      var salesName = nk.replace(/_/g,' ');
+      var person = SALES_LIST.find(function(s){return s.name.replace(/\s/g,'_')===nk;})||{};
+      var carList = (model==='P-UP') ? CAR_MODELS_PUP : (model==='MU-X') ? CAR_MODELS_MUX : CAR_MODELS;
+      var existRows = wrap.querySelectorAll('.bk-row').length;
+      // เพิ่ม rows ถ้าไม่พอ
+      while (wrap.querySelectorAll('.bk-row').length < val) {
+        var bi = wrap.querySelectorAll('.bk-row').length;
+        var rowDiv = document.createElement('div');
+        rowDiv.className = 'bk-row';
+        rowDiv.id = 'bkrow-'+nk+'-'+model+'-'+bi;
+        rowDiv.innerHTML = '<div><span class="bk-lbl">รุ่นรถที่จอง (คัน'+(bi+1)+')</span>'
+          +'<select class="bk-sel" id="bkcar-'+nk+'-'+model+'-'+bi+'" required>'
+          +'<option value="">-- เลือกรุ่น --</option>'
+          +carList.map(function(c){return '<option>'+c+'</option>';}).join('')
+          +'</select></div>'
+          +'<div><span class="bk-lbl">อาชีพลูกค้า (คัน'+(bi+1)+')</span>'
+          +'<select class="bk-sel" id="bkcar2-'+nk+'-'+model+'-'+bi+'" required>'
+          +'<option value="">-- เลือกอาชีพ --</option>'
+          +CAREERS.map(function(c){return '<option>'+c+'</option>';}).join('')
+          +'</select></div>';
+        wrap.appendChild(rowDiv);
+      }
+      // ลบ rows ถ้าเกิน
+      while (wrap.querySelectorAll('.bk-row').length > val) {
+        wrap.removeChild(wrap.lastElementChild);
+      }
+    }
+  }
   updateSummary();
+  checkSaveReady(nk, model);
 }
 
 // ═══════════ SAVE — แก้ bug: ใช้ selectedDay ไม่ใช่ TODAY ═══════════
 async function saveEntry(salesName, model) {
   var nk = salesName.replace(/\s/g,'_');
-  var lead = parseInt(document.getElementById('inp-'+nk+'-'+model+'-lead')?.value)||0;
-  var ps   = parseInt(document.getElementById('inp-'+nk+'-'+model+'-ps')?.value)||0;
-  var bk   = parseInt(document.getElementById('inp-'+nk+'-'+model+'-bk')?.value)||0;
-  var bkCar    = document.getElementById('bkcar-'+nk+'-'+model)?.value||'';
-  var bkCareer = document.getElementById('bkcar2-'+nk+'-'+model)?.value||'';
+  var leadEl = document.getElementById('inp-'+nk+'-'+model+'-lead');
+  var psEl   = document.getElementById('inp-'+nk+'-'+model+'-ps');
+  var bkEl   = document.getElementById('inp-'+nk+'-'+model+'-bk');
+
+  // ข้อ 6: บังคับกรอกทุกช่อง
+  if (leadEl?.value==='' || psEl?.value==='' || bkEl?.value==='') {
+    showToast('⚠️ กรุณากรอก Lead, PS และ BK ให้ครบก่อนบันทึก');
+    return;
+  }
+
+  var lead = parseInt(leadEl?.value)||0;
+  var ps   = parseInt(psEl?.value)||0;
+  var bk   = parseInt(bkEl?.value)||0;
+
+  // ข้อ 5: ถ้า BK > 0 ต้องกรอกรุ่นและอาชีพครบทุกคัน
+  var bkCars = [], bkCareers = [];
+  if (bk > 0) {
+    for (var bi=0; bi<bk; bi++) {
+      var car    = document.getElementById('bkcar-'+nk+'-'+model+'-'+bi)?.value||'';
+      var career = document.getElementById('bkcar2-'+nk+'-'+model+'-'+bi)?.value||'';
+      if (!car || !career) {
+        showToast('⚠️ กรุณาเลือกรุ่นรถและอาชีพให้ครบทุกคันที่จอง ('+bk+' คัน)');
+        return;
+      }
+      bkCars.push(car);
+      bkCareers.push(career);
+    }
+  }
 
   var btn = document.getElementById('savebtn-'+nk+'-'+model);
   if (btn) { btn.textContent='⏳ กำลังบันทึก...'; btn.className='save-btn saving'; btn.disabled=true; }
 
-  // ใช้ selectedDay (วันที่เลือกจาก tab) ไม่ใช่ TODAY
   var dateStr = VIEW_YEAR+'-'+String(VIEW_MONTH+1).padStart(2,'0')+'-'+String(selectedDay).padStart(2,'0');
   var team = (SALES_LIST.find(function(s){return s.name===salesName;})||{}).team||'';
-  var payload = {branch:BRANCH, sales_name:salesName, team, model, entry_date:dateStr, lead, ps, bk, bk_car_model:bkCar, bk_career:bkCareer};
+  var payload = {branch:BRANCH, sales_name:salesName, team, model, entry_date:dateStr, lead, ps, bk,
+    bk_car_model: bkCars.length===1 ? bkCars[0] : JSON.stringify(bkCars),
+    bk_career: bkCareers.length===1 ? bkCareers[0] : JSON.stringify(bkCareers)};
 
-  // Update local cache immediately
   var k = selectedDay+'|'+salesName+'|'+model;
   ENTRY_CACHE[k] = Object.assign({}, payload);
   var idx = ALL_ENTRIES.findIndex(function(e){return e.branch===BRANCH&&e.sales_name===salesName&&e.model===model&&e.entry_date===dateStr;});
@@ -1342,8 +1428,13 @@ function renderHeatmap(elId, type) {
           var part=MODELS_LIST.some(function(m){var k=d+'|'+row+'|'+m;var r=ENTRY_CACHE[k];return r&&(r.lead||r.ps||r.bk);});
           cls=full?'hc-full':part?'hc-part':'hc-none';
         } else {
-          var tot=ALL_ENTRIES.filter(function(e){return new Date(e.entry_date).getDate()===d;}).reduce(function(s,e){return s+(e.lead||0)+(e.ps||0)+(e.bk||0);},0);
-          cls=tot>10?'hc-full':tot>0?'hc-part':'hc-none';
+          var dayEntries = ALL_ENTRIES.filter(function(e){return new Date(e.entry_date).getDate()===d;});
+          var salesWhoEntered = new Set(dayEntries.map(function(e){return e.sales_name;}));
+          var totalSales = SALES_LIST.length;
+          if (totalSales === 0) { cls='hc-future'; }
+          else if (salesWhoEntered.size === 0) { cls='hc-none'; }
+          else if (salesWhoEntered.size >= totalSales) { cls='hc-full'; }
+          else { cls='hc-part'; }
         }
       }
       html += '<td><span class="hcell '+cls+'" title="วันที่ '+d+'"></span></td>';
