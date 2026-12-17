@@ -4,10 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Admin Dashboard — Isuzu Sales</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="config.js"></script>
+<script>window.IKS_CONFIG=window.IKS_CONFIG||{SUPABASE_URL:"",SUPABASE_KEY:""};</script>
+<script src="lib/supabase.min.js"></script>
+<script src="lib/chart.umd.min.js"></script>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap');
+@import url('lib/fonts/sarabun.css');
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
   --red:#CC2229;--red-l:#fff0f0;
@@ -689,8 +691,8 @@ var periods = [];
 // ═══════════════ LOGIN ═══════════════
 function doAdminLogin() {
   var pass = document.getElementById('admin-pass').value;
-  var url = 'https://hcenlsbilqrtdstobigc.supabase.co';
-  var key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhjZW5sc2JpbHFydGRzdG9iaWdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3NTQ1NDYsImV4cCI6MjA5NzMzMDU0Nn0.9ZgkBJzCbT9RuDOr1vRkbhVH0jgEIVDwE_f9HarGI3Q';
+  var url = IKS_CONFIG.SUPABASE_URL;
+  var key = IKS_CONFIG.SUPABASE_KEY;
   if (pass !== ADMIN_PASSWORD) { document.getElementById('alog-err').textContent = 'รหัสผ่านไม่ถูกต้อง'; return; }
   if (url && key) {
     localStorage.setItem('sb_url',url); localStorage.setItem('sb_key',key);
@@ -1409,7 +1411,7 @@ window.addEventListener('load', function(){
   function initApp() {
     if (!window.supabase) { setTimeout(initApp, 300); return; }
     try {
-      sb = window.supabase.createClient('https://hcenlsbilqrtdstobigc.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhjZW5sc2JpbHFydGRzdG9iaWdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3NTQ1NDYsImV4cCI6MjA5NzMzMDU0Nn0.9ZgkBJzCbT9RuDOr1vRkbhVH0jgEIVDwE_f9HarGI3Q');
+      sb = window.supabase.createClient(IKS_CONFIG.SUPABASE_URL,IKS_CONFIG.SUPABASE_KEY);
     } catch(e) { console.error('Supabase init:', e); }
     populateMonthSelects();
     updateClock();
@@ -1457,7 +1459,7 @@ async function ihProcessFile(file) {
   if(!file.name.endsWith('.xlsx')){ ihShowResult('error','รองรับเฉพาะ .xlsx'); return; }
   ihSetProgress(true,'กำลังโหลด XLSX library...',5);
   try {
-    if(!window.XLSX) await ihLoadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+    if(!window.XLSX) await ihLoadScript('lib/xlsx.full.min.js');
     ihSetProgress(true,'กำลังอ่านไฟล์...',20);
     var buf=await file.arrayBuffer();
     var wb=window.XLSX.read(buf,{type:'array'});
@@ -1758,7 +1760,7 @@ async function parseCSV(file) {
 }
 
 async function parseXLSXSales(file) {
-  if(!window.XLSX) await ihLoadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+  if(!window.XLSX) await ihLoadScript('lib/xlsx.full.min.js');
   var buf=await file.arrayBuffer();
   var wb=window.XLSX.read(buf,{type:'array'});
   var allRows=[];
